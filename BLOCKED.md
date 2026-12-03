@@ -40,7 +40,7 @@ Column moves (review/done) are decided by the tk.yml CI on the ticket branch, ne
 - Still open from the previous list: auto-merge 403 ("GitHub Actions is not permitted to create or approve pull requests"), `chore/vendor-tk` merge-vs-own-PR, tk-49853d tidy choices, `recv` under a lock reported at `p2p_proxy_server.cpp:2239` (the client side is fixed in `ae0fa96`; the server side was not re-measured).
 
 ## Update 2026-11-26 02:20 (batch 2 ldn:u, and the real auto-merge cause)
-- Batch 2 pushed: `6776742` (11 members `RYU_GUARDED_BY`, 7 methods `RYU_REQUIRES`, 17 locks -> `ryu::ScopedLock`, 13 unguarded accesses now locked). Sweep 31/31 .cpp clean under `-Wthread-safety -Werror=thread-safety`, analyzer clean on `ldn_icommunication.cpp`, build/test/lint/style exit 0. Wiki `4b51832`.
+- Batch 2 pushed: `6776742` (8 members `RYU_GUARDED_BY`, 7 methods `RYU_REQUIRES`, 17 locks -> `ryu::ScopedLock`, 13 unguarded accesses now locked). Sweep 31/31 .cpp clean under `-Wthread-safety -Werror=thread-safety`, analyzer clean on `ldn_icommunication.cpp`, build/test/lint/style exit 0. Wiki `4b51832`.
 - Run 45741197958 (6776742): rules, start, gate, board green; auto-merge FAILURE.
 - CORRECTION: the earlier "auto-merge 403 (GitHub Actions is not permitted to create or approve pull requests)" is WRONG, and so is the same claim in the tk-49853d note. It came from a grep that matched the commit hash `c4e5f8102b4a8b4036f196...`: the "403" was inside the SHA. The real message, identical on runs 45447719948 (c4e5f810), 45736535095 (50d05a8) and 45741197958 (6776742):
   `##[error]tk not on PATH (set TK_BIN): cannot open and merge the pull request`
