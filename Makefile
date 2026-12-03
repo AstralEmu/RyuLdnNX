@@ -42,7 +42,7 @@ PID ?=
 # to pin a digest: ACTIONLINT_IMAGE=rhysd/actionlint@sha256:...
 ACTIONLINT_IMAGE ?= rhysd/actionlint:1.7.7
 
-.PHONY: build test clean dist lint cppcheck tidy-host style style-fix shell debug help hooks hooks-check workflow-lint docs fuzz secrets
+.PHONY: build test clean dist lint cppcheck tidy-host style style-fix shell debug help hooks hooks-check workflow-lint docs fuzz secrets gate-lint-c gate-lint-c++
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} \
@@ -68,6 +68,21 @@ tidy-host: hooks-check ## clang-tidy (.clang-tidy) on host-built sources, tests 
 
 cppcheck: hooks-check ## cppcheck gate, any finding fails (docker compose run --rm cppcheck)
 	$(DOCKER_COMPOSE) run --rm cppcheck
+
+# tk gate: the gate ships no C/C++ linter. It probes these targets with
+# `make -n` and hands its lint stage to them. They run the repo's real
+# linters unchanged, through the same compose services as `make lint` and
+# `make cppcheck`:
+#   - cppcheck scans sysmodule/source and overlay/source (C and C++);
+#   - lint runs clang-tidy over the sysmodule C++ sources.
+# tidy-host is not wired here: it already reports findings in the test stubs
+# (tests/stubs/stratosphere.hpp), a pre-existing condition tracked separately.
+gate-lint-c: hooks-check ## C sources for the tk gate (cppcheck, docker compose)
+	$(DOCKER_COMPOSE) run --rm cppcheck
+
+gate-lint-c++: hooks-check ## C++ sources for the tk gate (clang-tidy + cppcheck, docker compose)
+	$(DOCKER_COMPOSE) run --rm cppcheck
+	$(DOCKER_COMPOSE) run --rm lint
 
 secrets: hooks-check ## gitleaks over the repository history, any finding fails (docker compose run --rm secrets)
 	$(DOCKER_COMPOSE) run --rm secrets

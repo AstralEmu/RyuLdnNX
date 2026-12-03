@@ -53,15 +53,19 @@ _SECTIONS = (
     (
         "Handoff-",
         "Handoff — live state & impact map",
-        "Compact real-time state, the changes log, and the per-module impact "
-        "map. Read this first when resuming work.",
+        (
+            "Compact real-time state, the changes log, and the per-module impact "
+            "map. Read this first when resuming work."
+        ),
     ),
     (
         "Technique-",
         "Technical docs",
-        "How the system is built, for a contributor: the architecture, the "
-        "file map, configuration and integrations, plus the technical "
-        "changelog.",
+        (
+            "How the system is built, for a contributor: the architecture, the "
+            "file map, configuration and integrations, plus the technical "
+            "changelog."
+        ),
     ),
     (
         "User-",
@@ -71,8 +75,10 @@ _SECTIONS = (
     (
         "Design-",
         "Direction — design, vision & roadmap",
-        "The project's direction: design notes on non-obvious mechanisms, "
-        "the standing decisions, and the planned path.",
+        (
+            "The project's direction: design notes on non-obvious mechanisms, "
+            "the standing decisions, and the planned path."
+        ),
     ),
 )
 
@@ -95,7 +101,13 @@ _DIRECTION_ROADMAP = {
 }
 
 _KIND_ORDER = (
-    "define", "typedef", "enum", "friend", "func", "function", "variable",
+    "define",
+    "typedef",
+    "enum",
+    "friend",
+    "func",
+    "function",
+    "variable",
 )
 
 
@@ -132,25 +144,27 @@ class WikiDocs:
         Returns:
             The Doxygen configuration text.
         """
-        return "\n".join([
-            f"INPUT = {' '.join(_SOURCES)}",
-            "RECURSIVE = YES",
-            f"FILE_PATTERNS = {_FILE_PATTERNS}",
-            f"EXCLUDE_PATTERNS = {_EXCLUDE_PATTERNS}",
-            "EXTRACT_ALL = YES",
-            "EXTRACT_STATIC = YES",
-            "EXTRACT_PRIVATE = NO",
-            "GENERATE_XML = YES",
-            "GENERATE_HTML = NO",
-            "GENERATE_LATEX = NO",
-            "XML_PROGRAMLISTING = NO",
-            "SHOW_INCLUDE_FILES = NO",
-            "QUIET = YES",
-            "WARN_IF_UNDOCUMENTED = NO",
-            f"OUTPUT_DIRECTORY = {_XML_DIR}",
-            "XML_OUTPUT = .",
-            "",
-        ])
+        return "\n".join(
+            [
+                f"INPUT = {' '.join(_SOURCES)}",
+                "RECURSIVE = YES",
+                f"FILE_PATTERNS = {_FILE_PATTERNS}",
+                f"EXCLUDE_PATTERNS = {_EXCLUDE_PATTERNS}",
+                "EXTRACT_ALL = YES",
+                "EXTRACT_STATIC = YES",
+                "EXTRACT_PRIVATE = NO",
+                "GENERATE_XML = YES",
+                "GENERATE_HTML = NO",
+                "GENERATE_LATEX = NO",
+                "XML_PROGRAMLISTING = NO",
+                "SHOW_INCLUDE_FILES = NO",
+                "QUIET = YES",
+                "WARN_IF_UNDOCUMENTED = NO",
+                f"OUTPUT_DIRECTORY = {_XML_DIR}",
+                "XML_OUTPUT = .",
+                "",
+            ]
+        )
 
     @staticmethod
     def _doxygen() -> None:
@@ -170,8 +184,7 @@ class WikiDocs:
 
         if not shutil.which("docker"):
             raise RuntimeError(
-                "neither doxygen nor docker is installed: cannot build "
-                "the reference"
+                "neither doxygen nor docker is installed: cannot build the reference"
             )
 
         env = {
@@ -179,9 +192,7 @@ class WikiDocs:
             "DOCS_UID": str(os.getuid()),
             "DOCS_GID": str(os.getgid()),
         }
-        WikiDocs._run(
-            ["docker", "compose", "run", "--rm", _COMPOSE_SERVICE], None, env
-        )
+        WikiDocs._run(["docker", "compose", "run", "--rm", _COMPOSE_SERVICE], None, env)
 
     @staticmethod
     def _run(
@@ -210,9 +221,7 @@ class WikiDocs:
         )
 
         if result.returncode != 0:
-            raise RuntimeError(
-                f"{' '.join(command)} failed: {result.stderr.strip()}"
-            )
+            raise RuntimeError(f"{' '.join(command)} failed: {result.stderr.strip()}")
 
     # --- reference rendering ------------------------------------------
 
@@ -266,14 +275,16 @@ class WikiDocs:
         if location is None:
             return None
 
-        rel = os.path.relpath(location.get("file", ""), _ROOT) if os.path.isabs(
-            location.get("file", "")
-        ) else location.get("file", "")
+        rel = (
+            os.path.relpath(location.get("file", ""), _ROOT)
+            if os.path.isabs(location.get("file", ""))
+            else location.get("file", "")
+        )
 
         for source in _SOURCES:
             if rel.startswith(source + "/"):
                 label = source.split("/", 1)[0]
-                tail = rel[len(source) + 1:].replace("/", ".")
+                tail = rel[len(source) + 1 :].replace("/", ".")
 
                 return f"{_REF_PREFIX}{label}.{tail}"
 
@@ -415,8 +426,10 @@ class WikiDocs:
                 f"- `{v.findtext('name', '')}`"
                 + (
                     f" — {WikiDocs._text(v.find('briefdescription'))}"
-                    if WikiDocs._text(v.find("briefdescription")) else ""
-                ) for v in member.findall("enumvalue")
+                    if WikiDocs._text(v.find("briefdescription"))
+                    else ""
+                )
+                for v in member.findall("enumvalue")
             ]
             lines.extend([*values, ""] if values else [])
 
@@ -438,9 +451,7 @@ class WikiDocs:
         args = member.findtext("argsstring", "") or ""
 
         if kind == "define":
-            params = ", ".join(
-                WikiDocs._text(p) for p in member.findall("param")
-            )
+            params = ", ".join(WikiDocs._text(p) for p in member.findall("param"))
             initial = WikiDocs._text(member.find("initializer"))
             head = f"#define {name}" + (f"({params})" if params else "")
 
@@ -471,9 +482,7 @@ class WikiDocs:
                 continue
 
             for item in plist.findall("parameteritem"):
-                names = ", ".join(
-                    WikiDocs._text(n) for n in item.iter("parametername")
-                )
+                names = ", ".join(WikiDocs._text(n) for n in item.iter("parametername"))
                 desc = WikiDocs._text(item.find("parameterdescription"))
                 lines.append(f"- `{names}` — {desc}".rstrip(" —"))
 
@@ -513,7 +522,7 @@ class WikiDocs:
         detail = WikiDocs._text(node.find("detaileddescription"))
 
         if detail.startswith(brief):
-            detail = detail[len(brief):].strip()
+            detail = detail[len(brief) :].strip()
 
         return "\n\n".join(part for part in (brief, detail) if part)
 
@@ -560,8 +569,10 @@ class WikiDocs:
             return re.sub(r"[ \t\n]+", " ", body).strip() + "\n\n"
 
         if tag in ("computeroutput", "verbatim", "preformatted"):
-            return f"`{body.strip()}`" if tag == "computeroutput" else (
-                f"\n```\n{body.strip()}\n```\n"
+            return (
+                f"`{body.strip()}`"
+                if tag == "computeroutput"
+                else (f"\n```\n{body.strip()}\n```\n")
             )
 
         return body
@@ -590,16 +601,24 @@ class WikiDocs:
             return f"*{WikiDocs._inline(child).strip()}*"
 
         if tag == "itemizedlist":
-            return "\n" + "".join(
-                "- " + WikiDocs._text(item) + "\n"
-                for item in child.findall("listitem")
-            ) + "\n"
+            return (
+                "\n"
+                + "".join(
+                    "- " + WikiDocs._text(item) + "\n"
+                    for item in child.findall("listitem")
+                )
+                + "\n"
+            )
 
         if tag == "orderedlist":
-            return "\n" + "".join(
-                f"{i}. " + WikiDocs._text(item) + "\n"
-                for i, item in enumerate(child.findall("listitem"), 1)
-            ) + "\n"
+            return (
+                "\n"
+                + "".join(
+                    f"{i}. " + WikiDocs._text(item) + "\n"
+                    for i, item in enumerate(child.findall("listitem"), 1)
+                )
+                + "\n"
+            )
 
         if tag == "linebreak":
             return "\n"
@@ -628,7 +647,8 @@ class WikiDocs:
         """
         keep = {f"{name}.md" for name in pages} | set(_HANDWRITTEN_REF)
         stale = [
-            os.path.join(_WIKI, name) for name in os.listdir(_WIKI)
+            os.path.join(_WIKI, name)
+            for name in os.listdir(_WIKI)
             if name.startswith(_REF_PREFIX) and name not in keep
         ]
 
@@ -644,8 +664,10 @@ class WikiDocs:
         lines = [
             "# Code reference",
             "",
-            "_Generated from the C++ docstrings by `make docs` (Doxygen XML). "
-            "Grouped by source root and folder._",
+            (
+                "_Generated from the C++ docstrings by `make docs` (Doxygen XML). "
+                "Grouped by source root and folder._"
+            ),
             "",
         ]
         stems = [
@@ -657,8 +679,7 @@ class WikiDocs:
             lines.extend(WikiDocs._group_lines(group, stems))
 
         WikiDocs._write(
-            os.path.join(_WIKI, "Reference.md"),
-            "\n".join(lines).rstrip() + "\n"
+            os.path.join(_WIKI, "Reference.md"), "\n".join(lines).rstrip() + "\n"
         )
 
     @staticmethod
@@ -686,7 +707,8 @@ class WikiDocs:
         for folder in folders:
             links = ", ".join(
                 f"[`{WikiDocs._group_of(s)[2]}`]({s})"
-                for s in sorted(members) if WikiDocs._group_of(s)[1] == folder
+                for s in sorted(members)
+                if WikiDocs._group_of(s)[1] == folder
             )
             rows.append(f"| {folder or '(root)'} | {links} |")
 
@@ -702,11 +724,11 @@ class WikiDocs:
         Returns:
             The source root, its sub-folder (``""`` at root) and the file label.
         """
-        parts = stem[len(_REF_PREFIX):].split(".")
+        parts = stem[len(_REF_PREFIX) :].split(".")
         roots = [s.split("/", 1)[0] for s in _SOURCES]
 
         if parts[0] not in roots or len(parts) < 3:
-            return ("Other", "", stem[len(_REF_PREFIX):])
+            return ("Other", "", stem[len(_REF_PREFIX) :])
 
         folder = parts[1] if len(parts) > 3 else ""
         leaf = ".".join(parts[2:] if folder else parts[1:])
@@ -753,9 +775,7 @@ class WikiDocs:
             if not (name.startswith("Design-") and name.endswith(".md")):
                 continue
 
-            title, summary = WikiDocs._page_title_summary(
-                os.path.join(_WIKI, name)
-            )
+            title, summary = WikiDocs._page_title_summary(os.path.join(_WIKI, name))
             label = title or name[:-3]
             safe_summary = summary.replace("|", "\\|")
             rows.append(f"| [{label}]({name[:-3]}) | {safe_summary} |")
@@ -763,17 +783,17 @@ class WikiDocs:
         lines = [
             "# Design & vision — index",
             "",
-            "The single entry point to the project's **direction / design** "
-            "axis. One row per page; read the specific page when working on "
-            "the matching area.",
+            (
+                "The single entry point to the project's **direction / design** "
+                "axis. One row per page; read the specific page when working on "
+                "the matching area."
+            ),
             "",
             "| Page | What it holds |",
             "|------|---------------|",
             *rows,
         ]
-        WikiDocs._write(
-            os.path.join(_WIKI, "Design.md"), "\n".join(lines) + "\n"
-        )
+        WikiDocs._write(os.path.join(_WIKI, "Design.md"), "\n".join(lines) + "\n")
 
     @staticmethod
     def _write_sidebar() -> None:
@@ -827,22 +847,22 @@ class WikiDocs:
                 lines.extend(WikiDocs._section_links(prefix))
             lines.append("")
 
-        lines.extend([
-            "### Code reference",
-            "",
-            "Generated from docstrings — do not edit by hand.",
-            "",
-            "- [Source code reference](Reference)",
-        ])
+        lines.extend(
+            [
+                "### Code reference",
+                "",
+                "Generated from docstrings — do not edit by hand.",
+                "",
+                "- [Source code reference](Reference)",
+            ]
+        )
         lines.extend(
             f"- [{WikiDocs._title(os.path.join(_WIKI, n), n[:-3])}]({n[:-3]})"
             for n in _HANDWRITTEN_REF
         )
         toc = "\n".join(lines).rstrip()
 
-        WikiDocs._replace_region(
-            os.path.join(_WIKI, "Home.md"), "toc", toc, _HOME_SEED
-        )
+        WikiDocs._replace_region(os.path.join(_WIKI, "Home.md"), "toc", toc, _HOME_SEED)
 
     @staticmethod
     def _roadmap_links() -> list[str]:
@@ -852,7 +872,8 @@ class WikiDocs:
             One ``- [label](page)`` line per ``Roadmap-*`` page, sorted.
         """
         pages = sorted(
-            name[:-3] for name in os.listdir(_WIKI)
+            name[:-3]
+            for name in os.listdir(_WIKI)
             if name.startswith("Roadmap-") and name.endswith(".md")
         )
 
@@ -902,7 +923,8 @@ class WikiDocs:
             One entry per matching top-level Markdown page.
         """
         found = [
-            WikiDocs._page_entry(name) for name in os.listdir(_WIKI)
+            WikiDocs._page_entry(name)
+            for name in os.listdir(_WIKI)
             if name.endswith(".md") and WikiDocs._in_section(name, prefix)
         ]
 
@@ -1013,7 +1035,7 @@ class WikiDocs:
         if head == -1 or tail == -1:
             return original.rstrip() + "\n\n" + block + "\n"
 
-        return original[:head] + block + original[tail + len(end):]
+        return original[:head] + block + original[tail + len(end) :]
 
     # --- io ------------------------------------------------------------
 
@@ -1075,8 +1097,9 @@ if __name__ == "__main__":
         with tempfile.TemporaryFile("w+") as cfg:
             cfg.write(WikiDocs._config())
             cfg.seek(0)
-            code = subprocess.run(["doxygen", "-"], stdin=cfg, cwd=_ROOT,
-                                  check=False).returncode
+            code = subprocess.run(
+                ["doxygen", "-"], stdin=cfg, cwd=_ROOT, check=False
+            ).returncode
         sys.exit(code)
 
     count = WikiDocs().run()

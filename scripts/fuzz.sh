@@ -15,9 +15,10 @@ cd "$(dirname "$0")/.."
 
 FUZZ_SECONDS="${FUZZ_SECONDS:-60}"
 FUZZ_DIR="build-logs/fuzz"
+SANITIZERS="-fsanitize=fuzzer,address,undefined"
 CXXFLAGS=(
 	-std=c++20 -DTEST_BUILD -g -O1
-	-fsanitize=fuzzer,address,undefined -fno-sanitize-recover=all
+	"$SANITIZERS" -fno-sanitize-recover=all
 	-Isysmodule/source -Itests/stubs -isystem tests/stubs/system
 )
 
@@ -32,7 +33,11 @@ targets=(
 for entry in "${targets[@]}"; do
 	name="${entry%%:*}"
 	extra="${entry#*:}"
-	clang++ "${CXXFLAGS[@]}" "tests/fuzz/${name}.cpp" ${extra} -o "$FUZZ_DIR/$name"
+	extra_args=()
+	if [ -n "$extra" ]; then
+		read -r -a extra_args <<< "$extra"
+	fi
+	clang++ "${CXXFLAGS[@]}" "tests/fuzz/${name}.cpp" "${extra_args[@]}" -o "$FUZZ_DIR/$name"
 	echo "fuzz: $name ${FUZZ_SECONDS}s"
 	mkdir -p "$FUZZ_DIR/corpus/$name"
 	# shellcheck disable=SC2086

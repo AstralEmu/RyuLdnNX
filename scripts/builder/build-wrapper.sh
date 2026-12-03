@@ -74,11 +74,13 @@ log_message() {
     echo "$@" | tee -a "$LOG_FILE"
 }
 
-# do_build: Execute make with captured output
+# do_build: Execute make with captured output.
+# The remaining arguments in "$@" are the make arguments (targets, variables,
+# flags) left by the parser below.
 # Captures both stdout (1) and stderr (2) to log file
 # Returns: Exit code from make process
 do_build() {
-    make $MAKE_ARGS 2>&1 | tee -a "$LOG_FILE"
+    make "$@" 2>&1 | tee -a "$LOG_FILE"
 }
 
 # ============================================================================
@@ -89,31 +91,38 @@ do_build() {
 #
 # Strategy:
 #   - Collect all --lock arguments into LOCK_FILES variable
-#   - Pass remaining arguments to MAKE_ARGS (targets, variables, flags)
+#   - Keep the remaining arguments in "$@" (targets, variables, flags), with
+#     their original quoting and order, for do_build.
 #
 # Examples:
 #   Input:  ./script.sh build . --lock lock1 --lock lock2 clean all DEBUG=1
 #   LOCK_FILES = "lock1 lock2"
-#   MAKE_ARGS = "clean all DEBUG=1"
+#   "$@"       = "clean" "all" "DEBUG=1"
 
 shift 1
-MAKE_ARGS=""
-while [ $# -gt 0 ]; do
+# Count of original arguments not examined yet. A make argument is moved past
+# the unexamined ones (to the end of "$@") and must not be visited again.
+REMAINING=$#
+while [ "$REMAINING" -gt 0 ]; do
     case "$1" in
         --lock)
             # Format: --lock <file> (with space separator)
             LOCK_FILES="$LOCK_FILES $2"
             shift 2
+            REMAINING=$((REMAINING - 2))
             ;;
         --lock=*)
             # Format: --lock=<file> (equals sign separator)
             LOCK_FILES="$LOCK_FILES ${1#--lock=}"
             shift
+            REMAINING=$((REMAINING - 1))
             ;;
         *)
-            # Not a lock argument - pass to make
-            MAKE_ARGS="$MAKE_ARGS $1"
+            # Not a lock argument: rotate it behind the unexamined arguments.
+            MAKE_ARG="$1"
             shift
+            set -- "$@" "$MAKE_ARG"
+            REMAINING=$((REMAINING - 1))
             ;;
     esac
 done
@@ -128,18 +137,13 @@ done
 #   3. The build wrapper preserves the make process exit code
 
 if [ -n "$LOCK_FILES" ]; then
-    # CLEANUP HANDLER: Executed on EXIT, INT, TERM signals
-    # Removes all acquired lock files, unblocking waiting builds
-    cleanup_lock() {
-        for LOCK_FILE in $LOCK_FILES; do
-            LOCK_PATH="/workspace/$LOCK_FILE"
-            log_message "[$COMPONENT] 🧹 Cleaning up lock file: $LOCK_PATH"
-            rm -f "$LOCK_PATH"
-        done
-    }
-
-    # Register cleanup as exit handler for all termination scenarios
-    trap cleanup_lock EXIT INT TERM
+    # CLEANUP HANDLER: Executed on EXIT, INT, TERM signals.
+    # Removes all acquired lock files, unblocking waiting builds.
+    trap 'for LOCK_FILE in $LOCK_FILES; do
+        LOCK_PATH="/workspace/$LOCK_FILE"
+        log_message "[$COMPONENT] 🧹 Cleaning up lock file: $LOCK_PATH"
+        rm -f "$LOCK_PATH"
+    done' EXIT INT TERM
 
     # LOCK ACQUISITION: Sequential flock on each lock file
     for LOCK_FILE in $LOCK_FILES; do
@@ -166,7 +170,7 @@ if [ -n "$LOCK_FILES" ]; then
     log_message "[$COMPONENT]    All locks acquired. Starting build..."
 
     # EXECUTE BUILD with all locks held
-    do_build
+    do_build "$@"
     BUILD_STATUS=$?
 
     # Report build result
@@ -186,7 +190,7 @@ if [ -n "$LOCK_FILES" ]; then
 
 else
     log_message "[$COMPONENT] Starting build (no locks required)..."
-    do_build
+    do_build "$@"
     exit $?
 fi
 

@@ -34,7 +34,7 @@ fallback_interactive() {
     echo -e "  ${BOLD}2)${NC} Lancer GDB interactif avec connexion auto"
     echo -e "  ${BOLD}3)${NC} Quitter"
     echo ""
-    read -p "Choix [2]: " FALLBACK_CHOICE
+    read -r -p "Choix [2]: " FALLBACK_CHOICE
     FALLBACK_CHOICE="${FALLBACK_CHOICE:-2}"
 
     case "$FALLBACK_CHOICE" in
@@ -91,7 +91,6 @@ EOFGDB
 # Local paths (for file listing)
 COMPONENTS_DIR="$SCRIPT_DIR/components"
 TOOLS_DIR="$SCRIPT_DIR/tools"
-PRESETS_DIR="$SCRIPT_DIR/presets"
 
 # Docker/GDB paths (for generated init file)
 GDB_COMPONENTS_DIR="/workspace/scripts/debugger/components"
@@ -452,7 +451,7 @@ echo ""
 # Count files per component
 count_files() {
     local dir="$COMPONENTS_DIR/$1"
-    [ -d "$dir" ] && ls -1 "$dir"/*.gdb 2>/dev/null | wc -l || echo "0"
+    [ -d "$dir" ] && find "$dir" -maxdepth 1 -type f -name '*.gdb' 2>/dev/null | wc -l || echo "0"
 }
 
 echo -e "${YELLOW}Composants disponibles:${NC}"
@@ -480,7 +479,7 @@ if [ "$LOAD_MEMORY" -eq 1 ]; then
     echo -e "${RED}Only use for diagnosing memory corruption or leaks.${NC}"
     echo ""
 fi
-read -p "Selection (ex: 1 3 4 or 7 for all) [7]: " COMPONENT_CHOICE
+read -r -p "Selection (ex: 1 3 4 or 7 for all) [7]: " COMPONENT_CHOICE
 
 # Parse selection
 SELECTED_COMPONENTS=()
@@ -605,9 +604,11 @@ fi
 
 # Load memory tracing if --memory was specified
 if [ "$LOAD_MEMORY" -eq 1 ]; then
-    echo "" >> "$INIT_FILE"
-    echo "# Memory tracing (expensive — breakpoints on malloc/free/memcpy)" >> "$INIT_FILE"
-    echo "load-memory-tools" >> "$INIT_FILE"
+    {
+        echo ""
+        echo "# Memory tracing (expensive — breakpoints on malloc/free/memcpy)"
+        echo "load-memory-tools"
+    } >> "$INIT_FILE"
 fi
 
 # ==========================================
@@ -891,9 +892,11 @@ CRASH_EOF
 # ==========================================
 # Load selected components (from existing files)
 # ==========================================
-echo "# ==========================================" >> "$INIT_FILE"
-echo "# COMPONENT BREAKPOINTS" >> "$INIT_FILE"
-echo "# ==========================================" >> "$INIT_FILE"
+{
+    echo "# =========================================="
+    echo "# COMPONENT BREAKPOINTS"
+    echo "# =========================================="
+} >> "$INIT_FILE"
 
 TOTAL_FILES=0
 
@@ -926,7 +929,7 @@ for component in "${SELECTED_COMPONENTS[@]}"; do
                     TOTAL_FILES=$((TOTAL_FILES + 1))
                 fi
             done
-            FILE_COUNT=$(ls -1 "$COMP_DIR"/*.gdb 2>/dev/null | wc -l)
+            FILE_COUNT=$(find "$COMP_DIR" -maxdepth 1 -type f -name '*.gdb' 2>/dev/null | wc -l)
             echo -e "  ${GREEN}✓${NC} $component ${DIM}($FILE_COUNT fichiers)${NC}"
         fi
     fi
@@ -1030,7 +1033,7 @@ if [ $GDB_EXIT -ne 0 ]; then
     echo -e "${YELLOW}L'init file est disponible pour un retry manuel:${NC}"
     echo -e "  ${CYAN}$GDB -q -x $INIT_FILE${NC}"
     echo ""
-    read -p "Ouvrir une session GDB interactive? [Y/n]: " OPEN_INTERACTIVE
+    read -r -p "Ouvrir une session GDB interactive? [Y/n]: " OPEN_INTERACTIVE
     OPEN_INTERACTIVE="${OPEN_INTERACTIVE:-Y}"
     if [ "$OPEN_INTERACTIVE" = "Y" ] || [ "$OPEN_INTERACTIVE" = "y" ]; then
         fallback_interactive "GDB crashed (exit $GDB_EXIT)"

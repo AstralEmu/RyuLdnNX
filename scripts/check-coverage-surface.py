@@ -139,8 +139,7 @@ def main() -> int:
         if rate < args.min:
             shown = ", ".join(str(line) for line in missed[:20])
             print(
-                f"FAIL: {path} {rate:.1f}% (need {args.min:g}%), "
-                f"not executed: {shown}"
+                f"FAIL: {path} {rate:.1f}% (need {args.min:g}%), not executed: {shown}"
             )
             failed += 1
 

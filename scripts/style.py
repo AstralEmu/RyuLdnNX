@@ -138,8 +138,7 @@ class Style:
         return sorted(
             path
             for path in result.stdout.splitlines()
-            if path.endswith(_SUFFIXES)
-            and os.path.isfile(os.path.join(_ROOT, path))
+            if path.endswith(_SUFFIXES) and os.path.isfile(os.path.join(_ROOT, path))
         )
 
     @staticmethod
@@ -185,7 +184,7 @@ class Style:
             )
 
             if result.returncode != 0:
-                first = re.search(r"^[^:]+:(\d+):", result.stderr, re.M)
+                first = re.search(r"^[^:]+:(\d+):", result.stderr, re.MULTILINE)
                 line = first.group(1) if first else "1"
                 out.append(f"{path}:{line}: not clang-formatted")
 
@@ -269,7 +268,7 @@ class Style:
             if value.strip("-") in (">", "|"):
                 gathered: list[str] = []
 
-                for follow in lines[index + 1:]:
+                for follow in lines[index + 1 :]:
                     if follow.strip() and not follow[:1].isspace():
                         break
 
@@ -296,9 +295,7 @@ class Style:
         with open(full, encoding="utf-8") as handle:
             lines = handle.read().splitlines()
 
-        body = "\n".join(
-            line for line in lines if not line.lstrip().startswith("#")
-        )
+        body = "\n".join(line for line in lines if not line.lstrip().startswith("#"))
         out: list[str] = []
         number, value = Style._setting(body, "Checks")
         checks = [
@@ -358,9 +355,7 @@ class Style:
             full = os.path.join(_ROOT, runner)
 
             if not os.path.isfile(full):
-                out.append(
-                    f"{runner}:1: the static-analysis gate has no runner"
-                )
+                out.append(f"{runner}:1: the static-analysis gate has no runner")
 
                 continue
 
@@ -412,49 +407,48 @@ class Style:
         Returns:
             The configuration text, fed on stdin.
         """
-        return "\n".join([
-            "INPUT = " + " ".join(files),
-            f"EXCLUDE_PATTERNS = {_EXCLUDE_PATTERNS}",
-            "ALIASES = " + " ".join(f'"{alias}"' for alias in _ALIASES),
-            # A trailing ``} __attribute__((packed));`` is otherwise parsed as
-            # a function named ``__attribute__`` that lacks a return doc.
-            "ENABLE_PREPROCESSING = YES",
-            "MACRO_EXPANSION = YES",
-            "EXPAND_ONLY_PREDEF = YES",
-            # The Atmosphere interface macro is used without a trailing
-            # semicolon, which swallows the next declaration otherwise.
-            "PREDEFINED = __attribute__(x)= "
-            "AMS_SF_DEFINE_INTERFACE(a,b,c,d)=",
-            "EXTRACT_ALL = NO",
-            "EXTRACT_PRIVATE = YES",
-            "EXTRACT_STATIC = YES",
-            "EXTRACT_ANON_NSPACES = YES",
-            "EXTRACT_LOCAL_CLASSES = YES",
-            "HIDE_UNDOC_MEMBERS = NO",
-            "GENERATE_XML = YES",
-            # Doxygen 1.9.x (the lint image) only records @param/@return as
-            # documented while a rendering backend runs: with HTML off it
-            # reports every fully documented function. The output goes to the
-            # scratch directory and is discarded.
-            "GENERATE_HTML = YES",
-            "GENERATE_LATEX = NO",
-            "XML_PROGRAMLISTING = NO",
-            "WARN_IF_UNDOCUMENTED = YES",
-            "WARN_NO_PARAMDOC = YES",
-            "WARN_IF_DOC_ERROR = YES",
-            "WARN_IF_INCOMPLETE_DOC = YES",
-            "WARN_AS_ERROR = NO",
-            f"WARN_LOGFILE = {log}",
-            "WARN_FORMAT = \"$file:$line: $text\"",
-            "QUIET = YES",
-            f"OUTPUT_DIRECTORY = {out}",
-            "",
-        ])
+        return "\n".join(
+            [
+                "INPUT = " + " ".join(files),
+                f"EXCLUDE_PATTERNS = {_EXCLUDE_PATTERNS}",
+                "ALIASES = " + " ".join(f'"{alias}"' for alias in _ALIASES),
+                # A trailing ``} __attribute__((packed));`` is otherwise parsed as
+                # a function named ``__attribute__`` that lacks a return doc.
+                "ENABLE_PREPROCESSING = YES",
+                "MACRO_EXPANSION = YES",
+                "EXPAND_ONLY_PREDEF = YES",
+                # The Atmosphere interface macro is used without a trailing
+                # semicolon, which swallows the next declaration otherwise.
+                "PREDEFINED = __attribute__(x)= AMS_SF_DEFINE_INTERFACE(a,b,c,d)=",
+                "EXTRACT_ALL = NO",
+                "EXTRACT_PRIVATE = YES",
+                "EXTRACT_STATIC = YES",
+                "EXTRACT_ANON_NSPACES = YES",
+                "EXTRACT_LOCAL_CLASSES = YES",
+                "HIDE_UNDOC_MEMBERS = NO",
+                "GENERATE_XML = YES",
+                # Doxygen 1.9.x (the lint image) only records @param/@return as
+                # documented while a rendering backend runs: with HTML off it
+                # reports every fully documented function. The output goes to the
+                # scratch directory and is discarded.
+                "GENERATE_HTML = YES",
+                "GENERATE_LATEX = NO",
+                "XML_PROGRAMLISTING = NO",
+                "WARN_IF_UNDOCUMENTED = YES",
+                "WARN_NO_PARAMDOC = YES",
+                "WARN_IF_DOC_ERROR = YES",
+                "WARN_IF_INCOMPLETE_DOC = YES",
+                "WARN_AS_ERROR = NO",
+                f"WARN_LOGFILE = {log}",
+                'WARN_FORMAT = "$file:$line: $text"',
+                "QUIET = YES",
+                f"OUTPUT_DIRECTORY = {out}",
+                "",
+            ]
+        )
 
     @staticmethod
-    def doc_violations(
-        files: list[str], context: list[str] | None = None
-    ) -> list[str]:
+    def doc_violations(files: list[str], context: list[str] | None = None) -> list[str]:
         """Report what Doxygen finds undocumented or malformed.
 
         Args:
@@ -578,9 +572,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = parser.add_subparsers(dest="command")
     check = sub.add_parser("check", help="list every violation (default)")
-    check.add_argument(
-        "files", nargs="*", help="limit the check to these files"
-    )
+    check.add_argument("files", nargs="*", help="limit the check to these files")
     fmt = sub.add_parser("format", help="clang-format the files in place")
     fmt.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
