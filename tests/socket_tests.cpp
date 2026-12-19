@@ -2079,6 +2079,24 @@ TEST(wait_ready_failure_is_propagated_by_recv) {
     ASSERT_EQ(sock.recv(buf, sizeof(buf), got, 100), SocketResult::SocketError);
 }
 
+/**
+ * @brief Verifies connect() still succeeds when restoring blocking mode fails
+ *        after a timeout-bounded connect.
+ */
+TEST(connect_succeeds_when_the_blocking_mode_cannot_be_restored) {
+    FaultGuard g;
+    ASSERT_EQ(socket_init(), SocketResult::Success);
+    LoopPeer peer;
+    Socket sock;
+    // set_non_blocking(true) uses two fcntl calls (F_GETFL, F_SETFL), the
+    // restore at the end of connect() uses two more: fail its F_SETFL.
+    arm(Fn::Fcntl, EIO, 3);
+    ASSERT_EQ(
+        sock.connect("127.0.0.1", peer.port, 2000), SocketResult::Success);
+    peer.accept_one();
+    ASSERT_TRUE(sock.is_connected());
+}
+
 // =============================================================================
 // Main
 // =============================================================================

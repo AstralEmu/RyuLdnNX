@@ -510,22 +510,26 @@ private:
     u64 m_error_state{0};             ///< Error state flag
     u64 m_client_process_id{0};       ///< Client game process ID
     u64 m_local_communication_id{0};  ///< LocalCommunicationId from NACP
-    size_t m_scan_result_count RYU_GUARDED_BY(m_shared_mutex){0};    ///< Number of scan results
+    size_t m_scan_result_count RYU_GUARDED_BY(m_shared_mutex){
+        0};                           ///< Number of scan results
     size_t m_advertise_data_size{0};  ///< Size of advertise data
-    u32 m_ipv4_address RYU_GUARDED_BY(m_shared_mutex){0};            ///< Assigned IPv4 address
-    u32 m_subnet_mask RYU_GUARDED_BY(m_shared_mutex){0};             ///< Subnet mask
+    u32 m_ipv4_address RYU_GUARDED_BY(m_shared_mutex){
+        0};  ///< Assigned IPv4 address
+    u32 m_subnet_mask RYU_GUARDED_BY(m_shared_mutex){0};  ///< Subnet mask
     DisconnectReason m_disconnect_reason{
         DisconnectReason::None};  ///< Last disconnect reason
     ryu_ldn::protocol::PacketId m_last_response_id{
         ryu_ldn::protocol::PacketId::Initialize};  ///< Last received packet ID
     ryu_ldn::protocol::NetworkErrorCode m_last_network_error{
         ryu_ldn::protocol::NetworkErrorCode::None};  ///< Last error from server
-    u16 m_expected_scene_id{0};       ///< Expected sceneId from Scan filter
-    bool m_network_connected RYU_GUARDED_BY(m_shared_mutex){false};  ///< True when in active network session
+    u16 m_expected_scene_id{0};  ///< Expected sceneId from Scan filter
+    bool m_network_connected RYU_GUARDED_BY(m_shared_mutex){
+        false};  ///< True when in active network session
     bool m_p2p_connect_thread_initialized{false};  ///< P2P thread created
     bool m_recv_thread_stopped{false};  ///< True if Finalize() stopped recv
 
-    NetworkInfo m_network_info RYU_GUARDED_BY(m_shared_mutex);  ///< Current network info
+    NetworkInfo m_network_info
+        RYU_GUARDED_BY(m_shared_mutex);  ///< Current network info
 
     ryu_ldn::network::RyuLdnClient
         m_server_client;                   ///< Server communication client
@@ -575,7 +579,8 @@ private:
     // Scan results buffer (reduced to save ~18KB of memory)
     static constexpr size_t MAX_SCAN_RESULTS =
         8;  ///< Max networks from scan (reduced from 24)
-    NetworkInfo m_scan_results[MAX_SCAN_RESULTS] RYU_GUARDED_BY(m_shared_mutex){};  ///< Scan results buffer
+    NetworkInfo m_scan_results[MAX_SCAN_RESULTS] RYU_GUARDED_BY(
+        m_shared_mutex){};  ///< Scan results buffer
 
     // Advertise data buffer
     uint8_t m_advertise_data[384]{};  ///< Stored advertise data
@@ -587,16 +592,17 @@ private:
     // Network connected flag (like Ryujinx _networkConnected)
 
     // Node state tracking for GetNetworkInfoLatestUpdate
-    bool m_prev_node_connected[NodeCountMax] RYU_GUARDED_BY(m_shared_mutex){};  ///< Previous connected state
-                                                 ///< of each node
+    bool m_prev_node_connected[NodeCountMax] RYU_GUARDED_BY(
+        m_shared_mutex){};  ///< Previous connected state
+                            ///< of each node
 
     // Last network error (like Ryujinx _lastError)
 
     // P2P Proxy support (like Ryujinx _useP2pProxy, _connectedProxy,
     // _hostedProxy, Config)
     bool m_use_p2p_proxy;  ///< True if P2P proxy enabled
-    ryu_ldn::protocol::ProxyConfig
-        m_proxy_config RYU_GUARDED_BY(m_shared_mutex);  ///< Current proxy configuration
+    ryu_ldn::protocol::ProxyConfig m_proxy_config
+        RYU_GUARDED_BY(m_shared_mutex);  ///< Current proxy configuration
     ryu_ldn::protocol::ExternalProxyConfig
         m_external_proxy_config;  ///< External proxy config
     // Owning pointers (cppcoreguidelines-owning-memory): released

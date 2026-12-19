@@ -419,7 +419,9 @@ class Style:
                 "EXPAND_ONLY_PREDEF = YES",
                 # The Atmosphere interface macro is used without a trailing
                 # semicolon, which swallows the next declaration otherwise.
-                "PREDEFINED = __attribute__(x)= AMS_SF_DEFINE_INTERFACE(a,b,c,d)=",
+                "PREDEFINED = __attribute__(x)= AMS_SF_DEFINE_INTERFACE(a,b,c,d)="
+                " RYU_TSA(x)= RYU_CLASS_TSA(x)= RYU_GUARDED_BY(m)="
+                " RYU_REQUIRES(m)=",
                 "EXTRACT_ALL = NO",
                 "EXTRACT_PRIVATE = YES",
                 "EXTRACT_STATIC = YES",

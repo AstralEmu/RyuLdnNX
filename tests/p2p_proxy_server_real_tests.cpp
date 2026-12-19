@@ -47,6 +47,11 @@ using ams::mitm::p2p::P2pProxyServer;
 using ams::mitm::p2p::P2pProxySession;
 namespace proto = ryu_ldn::protocol;
 
+namespace ams::mitm::p2p {
+/// Receive-thread entry of a P2pProxySession, called by Start().
+void SessionRecvThreadEntry(void* arg);
+}  // namespace ams::mitm::p2p
+
 // ---------------------------------------------------------------------------
 // Fault injection (pass-through while every knob is 0)
 // ---------------------------------------------------------------------------
@@ -1894,6 +1899,17 @@ TEST(a_disconnected_session_does_not_send) {
     ASSERT_FALSE(closed.Send(b, 1));
     closed.Disconnect(true);  // already disconnected
     ::close(pair[1]);
+}
+
+/// @test Verify a session without a socket leaves the receive loop at once.
+TEST(a_session_without_a_socket_leaves_the_receive_loop_at_once) {
+    reset_world();
+    P2pProxyServer server;
+    P2pProxySession session(&server, -1, 0x7F000001);
+    SessionRecvThreadEntry(&session);
+    ASSERT_TRUE(session.IsConnected());
+    ASSERT_FALSE(session.IsAuthenticated());
+    ASSERT_EQ(session.GetRemoteIp(), 0x7F000001U);
 }
 
 /// @test Verify a failed or short send to a joiner is reported as failure.

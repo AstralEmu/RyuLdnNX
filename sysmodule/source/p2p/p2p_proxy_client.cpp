@@ -627,8 +627,7 @@ void P2pProxyClient::ReceiveLoop() {
 
     while (m_recv_thread_running && !m_disposed) {
         // Receive data (blocking)
-        ssize_t received =
-            recv(socket_fd, m_recv_buffer, RECV_BUFFER_SIZE, 0);
+        ssize_t received = recv(socket_fd, m_recv_buffer, RECV_BUFFER_SIZE, 0);
 
         if (received <= 0) {
             if (received == 0) {

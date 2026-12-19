@@ -126,6 +126,10 @@ inline void (*g_host_before_plain_lock)(const void* mutex) = nullptr;
 #define RYU_TSA(x)
 #endif
 
+/**
+ * @brief Host stand-in for ams::os::Mutex with the Stratosphere constructor
+ *        signature (recursive flag); Lockable for std::scoped_lock.
+ */
 class RYU_TSA(capability("mutex")) Mutex {
 public:
     /**

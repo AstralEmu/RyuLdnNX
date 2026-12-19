@@ -126,9 +126,9 @@ public:
     }
 
 private:
-    mutable os::SdkMutex m_mutex;   ///< Thread safety mutex
-    RYU_GUARDED_BY(m_mutex) NodeEntry m_nodes[MaxNodes]{};  ///< Node entries
-    u8 m_local_node_id{0xFF};       ///< This client's node ID
+    mutable os::SdkMutex m_mutex;  ///< Thread safety mutex
+    RYU_GUARDED_BY(m_mutex) NodeEntry m_nodes[MaxNodes] {};  ///< Node entries
+    u8 m_local_node_id{0xFF};  ///< This client's node ID
 };
 
 }  // namespace ams::mitm::ldn

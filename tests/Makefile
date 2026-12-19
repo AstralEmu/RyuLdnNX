@@ -203,8 +203,10 @@ $(TARGET_SOCKET): socket_tests.o socket.o log.o config.o
 	$(CXX) $(LDFLAGS) -o $@ $^
 
 # TCP Client tests (needs socket.cpp, tcp_client.cpp, and log.cpp for logging)
+# --wrap=setsockopt injects the TCP_NODELAY failure the kernel cannot produce on
+# demand (see tcp_client_tests.cpp); the wrapper passes through by default.
 $(TARGET_TCP_CLIENT): tcp_client_tests.o tcp_client.o socket.o log.o config.o
-	$(CXX) $(LDFLAGS) -o $@ $^
+	$(CXX) $(LDFLAGS) -Wl,--wrap=setsockopt -o $@ $^
 
 # Connection State tests (needs connection_state.cpp)
 $(TARGET_CONNECTION_STATE): connection_state_tests.o connection_state.o log.o config.o

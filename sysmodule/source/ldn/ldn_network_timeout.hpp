@@ -102,11 +102,13 @@ public:
     bool IsActive() const;
 
 private:
-    uint64_t m_idle_timeout_ms;      ///< Timeout duration
-    TimeoutCallback m_callback;      ///< Callback to invoke on timeout
-    mutable os::Mutex m_mutex;       ///< Thread safety
-    uint64_t m_timeout_start_ms RYU_GUARDED_BY(m_mutex){0};  ///< When timeout started
-    bool m_active RYU_GUARDED_BY(m_mutex){false};  ///< True if timeout is active
+    uint64_t m_idle_timeout_ms;  ///< Timeout duration
+    TimeoutCallback m_callback;  ///< Callback to invoke on timeout
+    mutable os::Mutex m_mutex;   ///< Thread safety
+    uint64_t m_timeout_start_ms RYU_GUARDED_BY(m_mutex){
+        0};  ///< When timeout started
+    bool m_active RYU_GUARDED_BY(m_mutex){
+        false};  ///< True if timeout is active
 };
 
 }  // namespace ams::mitm::ldn

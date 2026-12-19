@@ -25,9 +25,12 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdlib>
+#include <atomic>
+#include <cerrno>
 
 #include <arpa/inet.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -181,6 +184,40 @@ static int g_tests_failed = 0;
  * @param cond Expression expected to be false.
  */
 #define ASSERT_FALSE(cond) ASSERT(!(cond))
+
+namespace {
+/// When true, the setsockopt(TCP_NODELAY) calls fail as if refused.
+std::atomic<bool> g_fail_nodelay{false};
+}  // namespace
+
+extern "C" {
+/**
+ * @brief Real libc setsockopt(), resolved by the linker's --wrap.
+ * @return 0 or -1
+ */
+int __real_setsockopt(int, int, int, const void*, socklen_t);
+
+/**
+ * @brief setsockopt() wrapper: fails TCP_NODELAY while armed, forwards the
+ * rest.
+ *
+ * @param fd Socket descriptor.
+ * @param level Option level.
+ * @param name Option name.
+ * @param value Option value.
+ * @param len Size of value.
+ * @return 0 or -1 (errno set).
+ */
+int __wrap_setsockopt(
+    int fd, int level, int name, const void* value, socklen_t len) {
+    if (g_fail_nodelay.load(std::memory_order_relaxed) &&
+        level == IPPROTO_TCP && name == TCP_NODELAY) {
+        errno = ENOPROTOOPT;
+        return -1;
+    }
+    return __real_setsockopt(fd, level, name, value, len);
+}
+}  // extern "C"
 
 // =============================================================================
 // Tests: Construction and State
@@ -1916,6 +1953,35 @@ TEST(socket_result_mapping_covers_every_socket_outcome) {
     for (const Row& row : rows) {
         ASSERT_EQ(TcpClient::socket_to_client_result(row.in), row.out);
     }
+}
+
+/**
+ * @brief TcpClient::connect() still succeeds when TCP_NODELAY cannot be set.
+ */
+TEST(connect_succeeds_when_tcp_nodelay_cannot_be_set) {
+    ASSERT_EQ(socket_init(), SocketResult::Success);
+
+    const int listener = ::socket(AF_INET, SOCK_STREAM, 0);
+    ASSERT(listener >= 0);
+    sockaddr_in addr{};
+    addr.sin_family = AF_INET;
+    addr.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    ASSERT_EQ(
+        ::bind(listener, reinterpret_cast<sockaddr*>(&addr), sizeof(addr)), 0);
+    ASSERT_EQ(::listen(listener, 4), 0);
+    socklen_t len = sizeof(addr);
+    ASSERT_EQ(
+        ::getsockname(listener, reinterpret_cast<sockaddr*>(&addr), &len), 0);
+
+    TcpClient client;
+    g_fail_nodelay.store(true);
+    const ClientResult result =
+        client.connect("127.0.0.1", ntohs(addr.sin_port), 2000);
+    g_fail_nodelay.store(false);
+    ASSERT_EQ(result, ClientResult::Success);
+    ASSERT_TRUE(client.is_connected());
+    client.disconnect();
+    ::close(listener);
 }
 
 // =============================================================================

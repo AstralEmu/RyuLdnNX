@@ -273,7 +273,8 @@ s32 ProxySocket::RecvFrom(
 
     // Helper: copy front-of-ring into caller's buffer, pop unless peeking.
     // Caller must hold m_queue_mutex.
-    auto consume_front = [&](void* out_buf, size_t out_len) RYU_REQUIRES(m_queue_mutex) -> s32 {
+    auto consume_front = [&](void* out_buf, size_t out_len)
+                             RYU_REQUIRES(m_queue_mutex) -> s32 {
         const ReceivedPacket& slot = m_rx_ring[m_rx_head];
         size_t copy_len = std::min(out_len, static_cast<size_t>(slot.len));
         if (copy_len > 0) {

@@ -545,11 +545,12 @@ public:
 
 private:
     Socket m_socket;  ///< Underlying TCP socket
-    protocol::PacketBuffer<0x2000>
-        m_recv_buffer RYU_GUARDED_BY(m_locks.recv);  ///< Buffer for TCP stream reassembly (8KB - saves
-                        ///< 56KB!)
-    uint8_t m_send_buffer[2048] RYU_GUARDED_BY(m_locks.send){};  ///< Buffer for encoding outgoing packets
-                                    ///< (zero-initialized, LINT-22)
+    protocol::PacketBuffer<0x2000> m_recv_buffer
+        RYU_GUARDED_BY(m_locks.recv);  ///< Buffer for TCP stream reassembly
+                                       ///< (8KB - saves 56KB!)
+    uint8_t m_send_buffer[2048] RYU_GUARDED_BY(
+        m_locks.send){};  ///< Buffer for encoding outgoing packets
+                          ///< (zero-initialized, LINT-22)
 
     /**
      * @brief The per-object locks, which are identity and never move

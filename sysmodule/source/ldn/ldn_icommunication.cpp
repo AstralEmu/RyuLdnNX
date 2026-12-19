@@ -23,6 +23,8 @@
 
 namespace ams::mitm::ldn {
 
+using ryu_ldn::network::RyuLdnClientConfig;
+
 // =============================================================================
 // Static State for BSD MITM Integration
 // =============================================================================
@@ -264,8 +266,7 @@ static_assert(sizeof(ScanFilter) == 0x60, "sizeof(ScanFilter) should be 0x60");
 ICommunicationService::ICommunicationService(ncm::ProgramId program_id)
     : m_network_info{},
 
-      m_server_client(
-          ryu_ldn::network::RyuLdnClientConfig(ryu_ldn::ipc::g_config)),
+      m_server_client(RyuLdnClientConfig(ryu_ldn::ipc::g_config)),
       m_server_connected(false),
       m_response_event(os::EventClearMode_AutoClear),
       m_scan_event(os::EventClearMode_AutoClear),

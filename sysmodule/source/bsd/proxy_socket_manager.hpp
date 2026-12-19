@@ -630,7 +630,8 @@ private:
         std::unique_ptr<ProxySocket> socket;
     };
     /// Socket table, guarded by m_mutex
-    std::array<ProxySocketEntry, MAX_PROXY_SOCKETS> m_sockets RYU_GUARDED_BY(m_mutex){};
+    std::array<ProxySocketEntry, MAX_PROXY_SOCKETS> m_sockets
+        RYU_GUARDED_BY(m_mutex){};
     /// Number of used slots in m_sockets
     size_t m_socket_count RYU_GUARDED_BY(m_mutex) = 0;
 
@@ -722,7 +723,8 @@ private:
     /// Ring storage, guarded by m_mutex. A slot is filled before
     /// m_pending_count counts it, so only the zero state itself needs no
     /// reader care; the singleton gets it from .bss at no cost.
-    PendingPacket m_pending_ring[MaxPendingPackets] RYU_GUARDED_BY(m_mutex) = {};
+    PendingPacket m_pending_ring[MaxPendingPackets] RYU_GUARDED_BY(
+        m_mutex) = {};
     /// Index of the oldest pending packet
     size_t m_pending_head RYU_GUARDED_BY(m_mutex) = 0;
     /// Index where the next packet is written

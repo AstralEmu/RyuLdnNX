@@ -42,7 +42,7 @@ PID ?=
 # to pin a digest: ACTIONLINT_IMAGE=rhysd/actionlint@sha256:...
 ACTIONLINT_IMAGE ?= rhysd/actionlint:1.7.7
 
-.PHONY: build test clean dist lint cppcheck tidy-host style style-fix shell debug help hooks hooks-check workflow-lint docs fuzz secrets gate-lint-c gate-lint-c++
+.PHONY: build test clean dist lint cppcheck tidy-host style style-fix shell debug help hooks hooks-check workflow-lint docs fuzz secrets gate-format gate-lint gate-lint-c gate-lint-c++ gate-types gate-tests gate-tests-c gate-tests-c++ gate-security gate-audit
 
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*##"} \
@@ -83,6 +83,56 @@ gate-lint-c: hooks-check ## C sources for the tk gate (cppcheck, docker compose)
 gate-lint-c++: hooks-check ## C++ sources for the tk gate (clang-tidy + cppcheck, docker compose)
 	$(DOCKER_COMPOSE) run --rm cppcheck
 	$(DOCKER_COMPOSE) run --rm lint
+
+# tk gate: the pipeline probes `make -n gate-<category>-<language>` then
+# `make -n gate-<category>` and hands the stage to the project's target when
+# one exists (gate.py plan()). These targets wire the repository's REAL C++
+# toolchain into the gate's four categories; the generic Python stages
+# (ruff, mypy, bandit, pytest) do not judge this C++ repository and are
+# replaced. Decision mapping: wiki Handoff-Decisions "Python checks and their
+# C++ equivalents".
+#
+# The repository's Python files are development tooling: the agent hooks
+# under .claude/hooks/ and the git hooks under hooks/, plus
+# scripts/check-coverage.py and scripts/hooks_path.py, belong to the owner
+# (RULES.md g4) and are never edited or judged here. Submodules
+# (tests/ldn-server, overlay/libultrahand, sysmodule/Atmosphere-Libs) are
+# separate repositories and are not judged either. The findings the generic
+# gate used to report there are recorded with their proof in BLOCKED.md.
+
+gate-format: hooks-check ## tk gate format: style.py (clang-format 21 + Doxygen completeness)
+	$(DOCKER_COMPOSE) run --rm style
+
+gate-lint: hooks-check ## tk gate lint for shell: shellcheck over the repository's scripts
+	shellcheck -x --source-path=SCRIPTDIR $$(git ls-files '*.sh' '*.bash' | grep -v -E '^(\.claude/hooks/|hooks/)')
+
+gate-types: hooks-check ## tk gate types: the host suites built with the strict warnings and -Werror
+	$(DOCKER_COMPOSE) run --rm test make all
+
+gate-tests: hooks-check ## tk gate tests at 100%: unit + integration, per-file and surface coverage
+	COVERAGE=1 $(DOCKER_COMPOSE) run --rm test
+	$(DOCKER_COMPOSE) run --rm -w /workspace/tests/integration test bash -c "make clean && make COV=1 all"
+	cd tests/integration && bash prepare-compose.sh
+	$(DOCKER_COMPOSE) -f tests/integration/docker-compose.yml up -d
+	bash tests/integration/wait-for-server.sh localhost 30456 60
+	@status=0; \
+	INTEGRATION_COMPOSE_FILE="$(CURDIR)/tests/integration/docker-compose.yml" ./tests/integration/run_integration_tests localhost 30456 || status=$$?; \
+	$(DOCKER_COMPOSE) -f tests/integration/docker-compose.yml down -v; \
+	exit $$status
+	$(DOCKER_COMPOSE) run --rm --entrypoint python3 test /workspace/scripts/check-coverage-surface.py --min 100 --root /workspace
+	$(DOCKER_COMPOSE) run --rm --entrypoint python3 test /workspace/scripts/check-coverage.py --min 100 --root /workspace
+
+gate-tests-c: hooks-check ## tk gate tests for the C surface: the overlay IPC suite (docker compose)
+	$(DOCKER_COMPOSE) run --rm test make test-overlay
+
+gate-tests-c++: hooks-check ## tk gate tests for the C++ surface: the host unit suites (docker compose)
+	$(DOCKER_COMPOSE) run --rm test
+
+gate-security: hooks-check ## tk gate security: gitleaks over the whole history (RULES f1)
+	$(DOCKER_COMPOSE) run --rm secrets
+
+gate-audit: hooks-check ## tk gate audit: cppcheck static security analysis; no package manifest to audit
+	$(DOCKER_COMPOSE) run --rm cppcheck
 
 secrets: hooks-check ## gitleaks over the repository history, any finding fails (docker compose run --rm secrets)
 	$(DOCKER_COMPOSE) run --rm secrets
