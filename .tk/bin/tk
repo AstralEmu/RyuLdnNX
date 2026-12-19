@@ -197,14 +197,21 @@ class Ctx:
             return os.environ[env]
         key = self.hostcfg.get("token_dotenv")
         if key and self.top:
-            try:
-                with open(os.path.join(self.top, ".env"), encoding="utf-8") as fh:
-                    for line in fh:
-                        m = re.match(r"\s*" + re.escape(key) + r"\s*=\s*[\"']?([^\"'\s]+)", line)
-                        if m:
-                            return m.group(1)
-            except OSError:
-                pass
+            # A git worktree has no .env of its own (untracked), while the main
+            # checkout it shares a common dir with does. Without this fallback
+            # every worktree reports "no token" and its ticket gate dies.
+            roots = [self.top]
+            if self.common:
+                roots.append(os.path.dirname(self.common))
+            for root in roots:
+                try:
+                    with open(os.path.join(root, ".env"), encoding="utf-8") as fh:
+                        for line in fh:
+                            m = re.match(r"\s*" + re.escape(key) + r"\s*=\s*[\"']?([^\"'\s]+)", line)
+                            if m:
+                                return m.group(1)
+                except OSError:
+                    continue
         return ""
 
 
@@ -973,7 +980,7 @@ def forge_call(flavor, api, tok, method, path, body=None):
     return json.loads(raw) if raw else {}
 
 
-SELF_JOB = "auto-merge (PR into the default branch when green)"  # job name in both CI templates
+SELF_JOB = re.compile(r"^auto-merge\b")  # the merging job, named "auto-merge (...)" in every CI template
 
 
 def require_green(ctx, sha, call, target):
@@ -992,7 +999,7 @@ def require_green(ctx, sha, call, target):
             items += [(x.get("context", "?"), x["state"] if x["state"] in ("success", "pending") else "failure", "")
                       for x in r.get("statuses") or []]
         others = [(n, s) for n, s, _ in items
-                  if not any(re.sub(r" \((push|pull_request)\)$", "", p.strip()) == SELF_JOB for p in n.split(" / "))]
+                  if not any(SELF_JOB.match(p.strip()) for p in n.split(" / "))]
         bad = ["%s=%s" % i for i in others if i[1] != "success"]
         if others and not bad:
             return
@@ -1801,6 +1808,10 @@ def align_report(ctx):
         miss.append({"id": "rules", "why": "no RULES.md at the repo root",
                      "fix": "tk align --fix rules"})
     wf = ci_workflows(ctx) if files_owed else None
+    old = stale_copies(ctx) if files_owed else []
+    if old:
+        miss.append({"id": "stale", "why": "improved since it was installed here: %s" % ", ".join(old),
+                     "fix": "tk align --fix stale"})
     if wf is not None:
         d, files = wf
         best = min((ci_missing_jobs(t) for _, t in files), key=len, default=list(ALIGN_JOBS))
@@ -1838,11 +1849,13 @@ def align_fix_ci(ctx):
     cur = read_text(target)
     if os.path.exists(target):
         if cur == tpl:
+            record_installed(ctx, rel, tpl)
             return {"fixed": [], "conflicts": []}
         return {"fixed": [], "conflicts": ["%s exists and differs from the template: merge the tk jobs by hand" % rel]}
     os.makedirs(d, exist_ok=True)
     with open(target, "w", encoding="utf-8") as fh:
         fh.write(tpl)
+    record_installed(ctx, rel, tpl)
     return {"fixed": [rel], "conflicts": []}
 
 
@@ -1854,12 +1867,77 @@ def align_fix_file(ctx, rel, tpl_path):
     target = os.path.join(ctx.top, rel)
     if os.path.exists(target):
         if read_text(target) == tpl:
+            record_installed(ctx, rel, tpl)
             return {"fixed": [], "conflicts": []}
         return {"fixed": [], "conflicts": ["%s exists and differs from the template: merge by hand" % rel]}
     os.makedirs(os.path.dirname(target) or ctx.top, exist_ok=True)
     with open(target, "w", encoding="utf-8") as fh:
         fh.write(tpl)
+    record_installed(ctx, rel, tpl)
     return {"fixed": [rel], "conflicts": []}
+
+
+# What tk installed in a repo, by content: a copy the project never touched follows the global
+# template when it improves; a copy the project changed is its own and is never overwritten.
+INSTALLED = os.path.join(VENDOR_DIR, "installed.json")
+
+
+def content_sha(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def installed(ctx):
+    try:
+        data = json.loads(read_text(os.path.join(ctx.top, INSTALLED)) or "{}")
+    except ValueError:
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def record_installed(ctx, rel, text):
+    data = installed(ctx)
+    if data.get(rel) == content_sha(text):
+        return
+    data[rel] = content_sha(text)
+    os.makedirs(os.path.join(ctx.top, VENDOR_DIR), exist_ok=True)
+    atomic_write_json(os.path.join(ctx.top, INSTALLED), data)
+
+
+def template_of(ctx, rel):
+    spec = CI_KINDS.get(ctx.kind)
+    if spec and rel == os.path.join(spec[0], CI_FILE):
+        return os.path.join(tk_home(), "templates", spec[1])
+    if rel == "Makefile":
+        return os.path.join(tk_home(), "templates", "Makefile.tk")
+    if rel == "RULES.md":
+        return rules_source()
+    return ""
+
+
+def stale_copies(ctx):
+    out = []
+    for rel, sha in sorted(installed(ctx).items()):
+        source = template_of(ctx, rel)
+        tpl = read_text(source) if source else ""
+        cur = read_text(os.path.join(ctx.top, rel))
+        if tpl and cur and cur != tpl and content_sha(cur) == sha:
+            out.append(rel)
+    return out
+
+
+def align_fix_stale(ctx):
+    fixed = []
+    for rel in stale_copies(ctx):
+        tpl = read_text(template_of(ctx, rel))
+        with open(os.path.join(ctx.top, rel), "w", encoding="utf-8") as fh:
+            fh.write(tpl)
+        record_installed(ctx, rel, tpl)
+        fixed.append(rel)
+    return {"fixed": fixed, "conflicts": []}
+
+
+def rules_source():
+    return os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "skills", "code-law", "rules.md")
 
 
 def align_fix_makefile(ctx):
@@ -1869,7 +1947,7 @@ def align_fix_makefile(ctx):
 
 
 def align_fix_rules(ctx):
-    return align_fix_file(ctx, "RULES.md", os.path.join(os.path.dirname(os.path.dirname(os.path.realpath(__file__))), "skills", "code-law", "rules.md"))
+    return align_fix_file(ctx, "RULES.md", rules_source())
 
 
 VENDORED = ((("bin", "tk"), True), (("tk", "gate.py"), False))
@@ -1907,10 +1985,14 @@ def align_fix_tk(ctx):
                 fh.write(src)
             fixed.append(rel)
         os.chmod(target, 0o755 if exe else 0o644)
+        # The manifest records what was installed, the binary included: a branch that edits
+        # .tk/bin/tk without running this fixer leaves a hash that no longer matches.
+        record_installed(ctx, rel, src)
     return {"fixed": fixed, "conflicts": []}
 
 
-ALIGN_FIXERS = {"ci": align_fix_ci, "makefile": align_fix_makefile, "rules": align_fix_rules, "tk": align_fix_tk}
+ALIGN_FIXERS = {"stale": align_fix_stale, "ci": align_fix_ci, "makefile": align_fix_makefile,
+                "rules": align_fix_rules, "tk": align_fix_tk}
 
 
 def align_line(ctx):
@@ -1920,7 +2002,7 @@ def align_line(ctx):
         return ""
     ids = ", ".join(m["id"] for m in rep["missing"])
     fixes = "; ".join("%s: %s" % (m["id"], m["fix"]) for m in rep["missing"])
-    return "[tk-align] repo not aligned: %s. Before other work: %s (owner order)" % (ids, fixes)
+    return "[tk-align] repo not aligned: %s. After answering the owner's request: %s (owner order)" % (ids, fixes)
 
 
 def cmd_align(ctx, a):
@@ -1929,7 +2011,7 @@ def cmd_align(ctx, a):
         what = a[a.index("--fix") + 1] if a.index("--fix") + 1 < len(a) else ""
         names = list(ALIGN_FIXERS) if what == "all" else [what]
         if any(n not in ALIGN_FIXERS for n in names):
-            die("usage: tk align [--fix ci|makefile|rules|tk|all]")
+            die("usage: tk align [--fix ci|makefile|rules|tk|stale|all]")
         out = {"fixed": [], "conflicts": []}
         if is_wiki(ctx):
             names, out["note"] = [], "wiki repository: pages only, no file to install"
